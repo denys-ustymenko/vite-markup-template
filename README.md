@@ -1,7 +1,7 @@
 # Vite Markup
 
 A simple markup template built on Vite for developing landing pages or small multipage sites. Each HTML file in src/ is
-a separate build page; shared HTML partials can be reused via `<include>`, while CSS and JavaScript are handled as
+a separate build page; shared HTML partials can be reused via `<include>`, while CSS and TypeScript are handled as
 modular entry files.
 
 ## Features
@@ -13,18 +13,19 @@ modular entry files.
 
 ## Custom Commands
 
-| Command | Purpose                                                         |
-|---------|-----------------------------------------------------------------|
-| `fonts` | Converts TTF fonts to WOFF2 and generates `src/css/_fonts.css`. |
-| `webp`  | Converts images in `src/img/` to WebP.                          |
+| Command     | Purpose                                                         |
+|-------------|-----------------------------------------------------------------|
+| `fonts`     | Converts TTF fonts to WOFF2 and generates `src/css/_fonts.css`. |
+| `webp`      | Converts images in `src/img/` to WebP.                          |
+| `typecheck` | Runs TypeScript type-checking for `src/` and Node configs.      |
 
 ## Structure
 
 ```text
 .
 ├── lib/
-│   ├── fonts.js              # TTF → WOFF2 converter and @font-face generator
-│   └── webp.js               # JPG/JPEG/PNG → WebP converter
+│   ├── fonts.ts              # TTF → WOFF2 converter and @font-face generator
+│   └── webp.ts               # JPG/JPEG/PNG → WebP converter
 ├── public/                   # Static assets (copied as-is to dist)
 ├── src/
 │   ├── partials/             # Reusable HTML partials
@@ -33,22 +34,24 @@ modular entry files.
 │   │   └── index.css         # Global stylesheet and CSS imports
 │   ├── fonts/                # Source TTFs and generated WOFF2 files
 │   ├── img/                  # Source images and generated files in webp/
-│   ├── js/
-│   │   └── index.js          # Shared JavaScript/CSS entry point
+│   ├── ts/
+│   │   └── index.ts          # Shared TypeScript/CSS entry point
 │   ├── index.html
 │   └── second.html
 ├── dist/
-├── vite.config.js
+├── tsconfig.json
+├── tsconfig.node.json
+├── vite.config.ts
 └── package.json
 ```
 
 ## HTML Pages and Partials
 
 Vite uses top-level HTML files in src/ as build entry pages. To add a page, create, for example, src/about.html and
-attach a JavaScript entry file:
+attach a TypeScript entry file:
 
 ```html
-<script type="module" src="./js/about.js"></script>
+<script type="module" src="./ts/about.ts"></script>
 ```
 
 HTML partials from src/partials/ can be inserted via the <include> tag. Attributes matching placeholders are replaced
@@ -63,16 +66,16 @@ the attributes of the <include> tag.
 
 ## Page-Specific Styles
 
-For separate style sets, create, for example, `src/js/index.js` and `src/js/second.js`:
+For separate style sets, create, for example, `src/ts/index.ts` and `src/ts/second.ts`:
 
-```js
-// src/js/index.js
+```ts
+// src/ts/index.ts
 import '@/css/index.css';
 import '@/css/pages/index.css';
 ```
 
-```js
-// src/js/second.js
+```ts
+// src/ts/second.ts
 import '@/css/index.css';
 import '@/css/pages/second.css';
 ```
@@ -81,28 +84,28 @@ Include the corresponding entry point in each HTML file:
 
 ```html
 <!-- src/index.html -->
-<script type="module" src="./js/index.js"></script>
+<script type="module" src="./ts/index.ts"></script>
 ```
 
 ```html
 <!-- src/second.html -->
-<script type="module" src="./js/second.js"></script>
+<script type="module" src="./ts/second.ts"></script>
 ```
 
 ### CSS Modules
 
-Vite recognizes CSS Modules by the `.module.css` suffix. Import the stylesheet in JavaScript and use the returned class
+Vite recognizes CSS Modules by the `.module.css` suffix. Import the stylesheet in TypeScript and use the returned class
 map:
 
-```js
+```ts
 import styles from '@/css/partials/card.module.css';
 
-document.querySelector('#card').classList.add(styles.card);
+document.querySelector('#card')?.classList.add(styles.card);
 ```
 
 ## `@` Alias for `src/`
 
-`vite.config.js` configures `@` as an alias for `src/`. It works in modules processed by Vite, including JavaScript
+`vite.config.ts` configures `@` as an alias for `src/`. It works in modules processed by Vite, including TypeScript
 imports and CSS @import rules. HTML paths such as src on `<script>` stay relative to the HTML file.
 
 ## Font Converter

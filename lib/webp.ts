@@ -3,40 +3,49 @@ import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 
-const inputDir = 'src/img';
-const outputDir = 'src/img/webp';
+const INPUT = 'src/img'
+const OUTPUT = 'src/img/webp'
 
-if (!fs.existsSync(outputDir)) {
-	fs.mkdirSync(outputDir, { recursive: true });
+const source_images = await fg(`${INPUT}/**/*.{jpg,jpeg,png}`, {
+	ignore: [`${OUTPUT}/**`],
+	caseSensitiveMatch: false
+})
+
+if (!source_images.length) {
+	console.log('No images found to convert')
+	process.exit(0)
 }
 
-async function convertToWebp(): Promise<void> {
-	const images = await fg(`${inputDir}/**/*.{jpg,jpeg,png}`, {
-		ignore: [`${outputDir}/**`],
-	});
+const targets = new Map<string, { source: string, output: string }>()
 
-	if (!images.length) {
-		console.log('No images found to convert');
-		return;
+for (const file of source_images) {
+	const { dir, name } = path.parse(path.relative(INPUT, file))
+	const output_path = path.join(OUTPUT, dir, `${name}.webp`)
+	const key = output_path.toLowerCase()
+
+	const conflict = targets.get(key)
+	if (conflict) {
+		throw new Error(`Name collision: ${conflict.source} and ${file} -> ${output_path}`)
 	}
 
-	console.log(`Found ${images.length} images to convert`);
-
-	for (const file of images) {
-		const relativePath = path.relative(inputDir, file);
-		const parsedPath = path.parse(relativePath);
-		const outputPath = path.join(outputDir, parsedPath.dir, `${parsedPath.name}.webp`);
-
-		fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-
-		await sharp(file)
-			.webp({ quality: 80 })
-			.toFile(outputPath)
-			.then(() => console.log(`Converted: ${path.relative(outputDir, outputPath)}`))
-			.catch((err: unknown) => console.error(`Error processing ${file}:`, err));
-	}
-
-	console.log('Conversion finished');
+	targets.set(key, { source: file, output: output_path })
 }
 
-await convertToWebp();
+const jobs = [...targets.values()]
+
+const results = await Promise.allSettled(
+	jobs.map(async ({ source, output }) => {
+		fs.mkdirSync(path.dirname(output), { recursive: true })
+		await sharp(source).rotate().webp({ quality: 80 }).toFile(output)
+		console.log(`Converted: ${source}`)
+	})
+)
+
+const failed = results.flatMap((result, i) =>
+	result.status === 'rejected'
+		? [{ source: jobs[i].source, reason: String(result.reason) }]
+		: []
+)
+
+console.log(`Done: ${jobs.length - failed.length}/${jobs.length}`)
+if (failed.length) console.table(failed)

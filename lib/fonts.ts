@@ -3,64 +3,74 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ttf2woff2 from 'ttf2woff2'
 
-const fontsDir = 'src/fonts';
-const scssFile = 'src/css/_fonts.css';
+const INPUT = 'src/fonts'
+const OUTPUT = 'src/css/_fonts.css'
 
-async function convertFonts(): Promise<void> {
-	const fonts = await fg(`${fontsDir}/**/*.ttf`);
+const WEIGHTS: Record<string, number> = {
+	thin: 100,
+	extralight: 200,
+	light: 300,
+	regular: 400,
+	medium: 500,
+	semibold: 600,
+	bold: 700,
+	extrabold: 800,
+	black: 900
+}
 
-	if (!fonts.length) {
-		console.log('No .ttf fonts found');
-		return;
-	}
+const SUFFIX = new RegExp(`[-_](${Object.keys(WEIGHTS).join('|')})?[-_]?(italic)?$`, 'i')
+const VARIABLE = /(?:[-_](italic))?(?:[-_]VariableFont_[\w,]*wght|\[[\w,]*wght])$/i
 
-	console.log(`Found ${fonts.length} fonts to convert`);
+const toFontFace = (file_name: string, woff2_path: string): string => {
+	const variable = file_name.match(VARIABLE)
+	const match = variable ?? file_name.match(SUFFIX)
+	const family = match ? file_name.slice(0, match.index) : file_name
+	const weight = variable ? '100 900' : WEIGHTS[match?.[1]?.toLowerCase() ?? 'regular']
+	const style = (variable ? variable[1] : match?.[2]) ? 'italic' : 'normal'
+	const url = path.relative(path.dirname(OUTPUT), woff2_path).replaceAll(path.sep, '/')
 
-	let cssOutput = '';
+	return `@font-face {
+  font-family: '${family}';
+  src: url('${url}') format('woff2');
+  font-weight: ${weight};
+  font-style: ${style};
+  font-display: swap;
+}`
+}
 
-	for (const file of fonts) {
-		const fileName = path.basename(file, '.ttf');
-		const dirName = path.dirname(file);
+const source_fonts = (await fg(`${INPUT}/**/*.ttf`, { caseSensitiveMatch: false })).sort()
 
-		const woff2Path = path.join(dirName, `${fileName}.woff2`);
+if (!source_fonts.length) {
+	console.log('No .ttf fonts found to convert')
+	process.exit(0)
+}
 
-		if (!fs.existsSync(woff2Path)) {
-			const input = fs.readFileSync(file);
-			const output = ttf2woff2(input);
-			fs.writeFileSync(woff2Path, output);
-			console.log(`Converted: ${fileName}`);
+const results = await Promise.allSettled(
+	source_fonts.map(async (source) => {
+		const { dir, name } = path.parse(source)
+		const output = path.join(dir, `${name}.woff2`)
+
+		if (!fs.existsSync(output)) {
+			fs.writeFileSync(output, ttf2woff2(fs.readFileSync(source)))
+			console.log(`Converted: ${name}`)
 		}
 
-		let weight = 400;
-		if (/thin/i.test(fileName)) weight = 100;
-		else if (/extralight/i.test(fileName)) weight = 200;
-		else if (/light/i.test(fileName)) weight = 300;
-		else if (/medium/i.test(fileName)) weight = 500;
-		else if (/semibold/i.test(fileName)) weight = 600;
-		else if (/bold/i.test(fileName)) weight = 700;
-		else if (/extrabold/i.test(fileName)) weight = 800;
-		else if (/black/i.test(fileName)) weight = 900;
+		return toFontFace(name, output)
+	})
+)
 
-		const style = /italic/i.test(fileName) ? 'italic' : 'normal';
+const rules = results.flatMap((result) =>
+	result.status === 'fulfilled' ? [result.value] : []
+)
 
-		const fontFamily = fileName
-			.replace(/[-_](thin|extralight|light|medium|semibold|bold|extrabold|black)/gi, '')
-			.replace(/[-_]italic/gi, '');
+const failed = results.flatMap((result, i) =>
+	result.status === 'rejected'
+		? [{ source: source_fonts[i], reason: String(result.reason) }]
+		: []
+)
 
-		cssOutput += `
-@font-face {
-	font-family: '${fontFamily}';
-	src: url('../fonts/${fileName}.woff2') format('woff2');
-	font-weight: ${weight};
-	font-style: ${style};
-	font-display: swap;
-}
-`;
-	}
+fs.mkdirSync(path.dirname(OUTPUT), { recursive: true })
+fs.writeFileSync(OUTPUT, `${rules.join('\n\n')}\n`)
 
-	fs.writeFileSync(scssFile, cssOutput.trim());
-
-	console.log('Fonts converted and _fonts.css generated');
-}
-
-await convertFonts();
+console.log(`Done: ${rules.length}/${source_fonts.length}`)
+if (failed.length) console.table(failed)

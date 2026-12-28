@@ -9,7 +9,7 @@ modular entry files.
 - **Build tool:** Vite v8
 - **Templating:** Reuse HTML partials from `src/partials` via `<include>` with attribute interpolation.
 - **Images:** Auto WebP conversion, optimization for PNG/JPEG/SVG via Sharp & SVGO.
-- **Fonts:** TTF-to-WOFF2 conversion and @font-face CSS declaration generation.
+- **Fonts:** TTF-to-WOFF2 conversion and @font-face CSS declaration generation, including variable fonts.
 
 ## Custom Commands
 
@@ -54,13 +54,15 @@ attach a TypeScript entry file:
 <script type="module" src="./ts/about.ts"></script>
 ```
 
-HTML partials from src/partials/ can be inserted via the `<include>` tag. Attributes matching placeholders will be replaced:
+HTML partials from src/partials/ can be inserted via the `<include>` tag. Attributes matching placeholders will be
+replaced:
 
 ```html
 <include src="page-link.html" page="About" linkPage="Home" href="index.html" />
 ```
 
-For example, src/partials/page-link.html contains `{{page}}`, `{{linkPage}}`, and `{{href}}`. Their values are passed through
+For example, src/partials/page-link.html contains `{{page}}`, `{{linkPage}}`, and `{{href}}`. Their values are passed
+through
 the attributes of the <include> tag.
 
 ## Page-Specific Styles
@@ -113,11 +115,35 @@ imports and CSS @import rules. HTML paths such as src on `<script>` stay relativ
 2. Run `pnpm fonts`.
 3. For each TTF file, the script writes a WOFF2 file beside it and outputs `@font-face` rules to `src/css/_fonts.css`.
 
-Existing `.woff2` files with the same name are skipped. Delete the matching WOFF2 file before re-running to reconvert an
-updated TTF. `_fonts.css` is regenerated on every run.
+Subdirectories are supported, and the `.ttf` extension is matched case-insensitively. Existing `.woff2` files with the
+same name are not reconverted. Delete the matching WOFF2 file before re-running to reconvert an updated TTF.
+Failed files are listed in a table.
+
+`_fonts.css` is regenerated on every run, so manual edits are lost.
+
+### File Naming
+
+Family, weight, and style are derived from the file name:
+
+| File name                             | Family     | Weight    | Style  |
+|---------------------------------------|------------|-----------|--------|
+| `Inter-Regular.ttf`                   | `Inter`    | `400`     | normal |
+| `Inter-ExtraBoldItalic.ttf`           | `Inter`    | `800`     | italic |
+| `OpenSans-VariableFont_wdth,wght.ttf` | `OpenSans` | `100 900` | normal |
+
+Separate the family and weight with `-` or `_` (`Inter-Bold`, not `InterBold`).
+
+Variable fonts are detected by name (`VariableFont_…wght` or `[…wght]`). The `100 900` range is an assumption, not read
+from the font file.
 
 ## Image Converter
 
 1. Add JPG, JPEG, or PNG files to `src/img/`.
 2. Run `pnpm webp`.
 3. Output files are written to `src/img/webp/` under matching subdirectories with the `.webp` extension.
+
+Extensions are matched case-insensitively, and EXIF orientation is applied. All images are reconverted on every run.
+Failed files are listed in a table.
+
+The script stops before converting if two sources map to the same output, ignoring case (for example, `Hero.jpg` and
+`hero.png` in one directory). Rename one of them. Deleting a source image does not delete its `.webp` file.

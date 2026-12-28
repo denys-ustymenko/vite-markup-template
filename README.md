@@ -54,14 +54,13 @@ attach a TypeScript entry file:
 <script type="module" src="./ts/about.ts"></script>
 ```
 
-HTML partials from src/partials/ can be inserted via the <include> tag. Attributes matching placeholders are replaced
-before the build:
+HTML partials from src/partials/ can be inserted via the `<include>` tag. Attributes matching placeholders will be replaced:
 
 ```html
 <include src="page-link.html" page="About" linkPage="Home" href="index.html" />
 ```
 
-For example, src/partials/page-link.html contains {{page}}, {{linkPage}}, and {{href}}. Their values are passed through
+For example, src/partials/page-link.html contains `{{page}}`, `{{linkPage}}`, and `{{href}}`. Their values are passed through
 the attributes of the <include> tag.
 
 ## Page-Specific Styles
